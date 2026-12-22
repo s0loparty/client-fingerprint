@@ -48,6 +48,99 @@ import type { FingerprintOptions, FingerprintResult, Signal } from '@s0loparty/c
 
 Во всех случаях `version: 1` обозначает версию алгоритма. Сравнивайте результаты одной версии и области. Вызов при SSR или в документе с непрозрачным origin вернёт `unavailable`. Нужен современный браузер с Web Crypto (HTTPS или localhost). При отсутствии ID не используйте `null` как общий ключ для всех гостей.
 
+## Примеры использования
+
+### Подготовить голос для отправки на сервер
+
+Передайте ID опроса в `scope`. Если отпечаток недоступен, поле `fingerprint` пропускается. Пример только формирует объект для вашего API.
+
+```js
+import { getGuestFingerprint } from '@s0loparty/client-fingerprint'
+
+const pollId = 42
+const result = await getGuestFingerprint({ scope: `poll:${pollId}` })
+const vote = { pollId, optionId: 3 }
+
+if (result.visitorId !== null) {
+  vote.fingerprint = {
+    version: result.version,
+    visitorId: result.visitorId,
+    status: result.status,
+  }
+}
+
+console.log(vote)
+```
+
+Пример результата, когда доступны все пять групп сигналов. Значение `visitorId` зависит от браузера, сайта и опроса.
+
+```json
+{
+  "pollId": 42,
+  "optionId": 3,
+  "fingerprint": {
+    "version": 1,
+    "visitorId": "a3f8c21d9e7b4a605d18f923bc76e41087da52fc319e680bb7412e5690ac34df",
+    "status": "complete"
+  }
+}
+```
+
+### Сравнить отпечатки для двух опросов
+
+```js
+import { getGuestFingerprint } from '@s0loparty/client-fingerprint'
+
+const first = await getGuestFingerprint({ scope: 'poll:42' })
+const repeat = await getGuestFingerprint({ scope: 'poll:42' })
+const other = await getGuestFingerprint({ scope: 'poll:43' })
+
+if (first.visitorId && repeat.visitorId && other.visitorId) {
+  console.log({
+    samePoll: first.visitorId === repeat.visitorId,
+    differentPolls: first.visitorId === other.visitorId,
+  })
+}
+```
+
+При неизменных сигналах в одном браузере на одном сайте совпадут только первые два ID.
+
+```json
+{ "samePoll": true, "differentPolls": false }
+```
+
+### Обработать недоступные сигналы в TypeScript
+
+Проверьте `status`, чтобы отличить частичный результат от ситуации, когда получить ID не удалось.
+
+```ts
+import { getGuestFingerprint, type FingerprintResult } from '@s0loparty/client-fingerprint'
+
+function describe(result: FingerprintResult): string {
+  if (result.status === 'unavailable') {
+    return `ID недоступен (${result.reason})`
+  }
+  if (result.status === 'partial') {
+    return `ID получен без сигналов: ${result.missing.join(', ')}`
+  }
+  return 'ID получен по всем группам сигналов'
+}
+
+console.log(describe(await getGuestFingerprint()))
+```
+
+Если браузер заблокировал только WebGL, в консоли появится
+
+```text
+ID получен без сигналов: webgl
+```
+
+При серверном рендеринге (SSR) та же функция выведет
+
+```text
+ID недоступен (environment)
+```
+
 ## Как это работает
 
 Собственная реализация по мотивам [Fingerprints are the new cookies](https://royfish.dev/fingerprints-are-the-new-cookies) автора Royfish. Формат ID у библиотеки свой.
@@ -78,3 +171,4 @@ npm run test:browser
 ```
 
 Для уже установленного Chromium можно задать переменную окружения `CHROMIUM_PATH` с путём к исполняемому файлу. После изменений исходников выполните `npm run build` и включите обновлённый `dist/` в коммит.
+
