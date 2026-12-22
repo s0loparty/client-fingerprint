@@ -1,0 +1,26 @@
+{
+  "name": "@s0loparty/client-fingerprint",
+  "version": "0.1.0",
+  "description": "Lightweight, origin-scoped browser fingerprint with optional namespaces",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "repository": "github:s0loparty/client-fingerprint",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/unit.test.js",
+    "test:browser": "npm run build && node --test test/browser.test.js"
+  },
+  "devDependencies": {
+    "playwright-core": "1.56.1",
+    "typescript": "5.9.3"
+  }
+}
